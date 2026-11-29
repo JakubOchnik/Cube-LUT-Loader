@@ -29,9 +29,27 @@ uint cvDepthToInt(int depthCode) {
 	return 0;
 }
 
+// Convert to 8-bit by rescaling the full range of the source depth (same as cv::imread with IMREAD_COLOR).
+// Do NOT use NORM_MINMAX here: it stretches the image to its own min/max (computed across all channels,
+// alpha included), which changes brightness/contrast whenever the image doesn't span the full range.
 cv::Mat normalizeImage(cv::Mat img) {
 	cv::Mat convertedMat;
-	cv::normalize(img, convertedMat, 0, 255, cv::NORM_MINMAX, CV_8U);
+	switch (img.depth()) {
+		case CV_16U:
+			// Map [0, 65535] -> [0, 255], matching cv::imread's own 16-bit -> 8-bit conversion
+			img.convertTo(convertedMat, CV_8U, 255.0 / 65535.0);
+			break;
+		case CV_16F:
+		case CV_32F:
+		case CV_64F:
+			// Floating point images are assumed to be in the [0, 1] range
+			img.convertTo(convertedMat, CV_8U, 255.0);
+			break;
+		default:
+			// Signed integer types have no well-defined mapping - fall back to min/max normalization
+			cv::normalize(img, convertedMat, 0, 255, cv::NORM_MINMAX, CV_8U);
+			break;
+	}
 	return convertedMat;
 }
 }
